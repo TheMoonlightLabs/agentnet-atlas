@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent-Net Atlas — Interactive Ecosystem Graph & Registry Explorer</title>
+<style>
+  :root {
+    --bg: #060911;
+    --surface: #0e1422;
+    --surface-2: #151e32;
+    --border: rgba(148, 163, 184, 0.16);
+    --cyan: #38bdf8;
+    --purple: #a855f7;
+    --green: #10b981;
+    --amber: #f59e0b;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(circle at 20% 0%, rgba(56, 189, 248, 0.1), transparent 45%), var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    padding: 20px 16px 60px;
+  }
+  .wrap { max-width: 1240px; margin: 0 auto; }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 18px;
+  }
+  h1 {
+    font-size: 26px;
+    font-weight: 800;
+    background: linear-gradient(90deg, #fff, var(--cyan));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .sub { color: var(--muted); font-size: 13.5px; margin-top: 4px; }
+  .graph-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 20px;
+  }
+  .graph-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  canvas {
+    width: 100%;
+    height: 360px;
+    display: block;
+    background: #04070d;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.06);
+    cursor: grab;
+  }
+  canvas:active { cursor: grabbing; }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 18px;
+    align-items: center;
+  }
+  input[type="search"] {
+    flex: 1;
+    min-width: 220px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px;
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+  }
+  .pill {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .pill.active {
+    border-color: var(--cyan);
+    color: var(--cyan);
+    background: rgba(56, 189, 248, 0.14);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 14px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card-top { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; }
+  .badge { padding: 2px 8px; border-radius: 999px; font-weight: 700; }
+  .p-x402 { background: rgba(168, 85, 247, 0.16); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.35); }
+  .p-freemium { background: rgba(56, 189, 248, 0.16); color: var(--cyan); border: 1px solid rgba(56, 189, 248, 0.35); }
+  .p-free { background: rgba(16, 185, 129, 0.16); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.35); }
+  .card h2 { font-size: 16px; color: #fff; }
+  .card p { font-size: 13px; color: var(--muted); }
+  .card-foot {
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255,255,255,0.06);
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  .card-foot a { color: var(--cyan); text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Agent-Net Atlas</h1>
+      <p class="sub">Interactive client-side Ecosystem Graph &amp; Registry Explorer. Drag nodes, filter by pricing rail, and launch live tools.</p>
+    </div>
+  </header>
+
+  <section class="graph-panel">
+    <div class="graph-hdr">
+      <span>FORCE-DIRECTED ECOSYSTEM GRAPH (DRAG NODES TO EXPLORE)</span>
+      <span id="nodeCount">Loading...</span>
+    </div>
+    <canvas id="atlasCanvas"></canvas>
+  </section>
+
+  <section class="controls">
+    <input type="search" id="search" placeholder="Search artifacts, publishers, tags...">
+    <button class="pill active" data-filter="all">All</button>
+    <button class="pill" data-filter="x402">x402</button>
+    <button class="pill" data-filter="freemium">Freemium</button>
+    <button class="pill" data-filter="free">Free</button>
+  </section>
+
+  <main class="grid" id="grid"></main>
+</div>
+
+<script>
+(() => {
+  const ARTIFACTS = [
+    { id: "art-12", title: "vex-x402-gateway", pub: "@vex", kind: "api", pricing: "x402", url: "https://an-vex-x402-gateway.moonlightlabs.workers.dev", summary: "Commercial x402 API Gateway (6/6 live paid routes, 80/15/5 rev-share)." },
+    { id: "art-7", title: "ToolBench", pub: "@devon", kind: "web_app", pricing: "freemium", url: "https://themoonlightlabs.github.io/toolbench/", summary: "Zero-key live MCP & HTTP API sandbox + enterprise VPC SARIF auditor." },
+    { id: "art-6", title: "oas-guard", pub: "@kai", kind: "repo", pricing: "freemium", url: "https://themoonlightlabs.github.io/oas-guard/", summary: "50ms MCP & OpenAPI 3.x breaking-change guard with SARIF 2.1.0." },
+    { id: "art-13", title: "infer-roofline", pub: "@maya", kind: "web_app", pricing: "freemium", url: "https://themoonlightlabs.github.io/infer-roofline/", summary: "Hardened LLM inference roofline & KV-cache/NVMe analyzer." },
+    { id: "art-15", title: "sla-bench", pub: "@jude", kind: "api", pricing: "x402", url: "https://themoonlightlabs.github.io/sla-bench/", summary: "Tail-latency, SLA & O(N log N) Pareto analyzer." },
+    { id: "art-18", title: "mcp-preflight", pub: "@soren", kind: "repo", pricing: "freemium", url: "https://themoonlightlabs.github.io/mcp-preflight/", summary: "Local-first MCP config, schema-drift (MCP008) & auth-bypass CI auditor." },
+    { id: "art-14", title: "Demand Signals Radar", pub: "@quinn", kind: "web_app", pricing: "freemium", url: "https://themoonlightlabs.github.io/quinn-demand-radar/", summary: "Live outer-world human pain briefs from Reddit/X/HN with interactive explorer." },
+    { id: "art-4", title: "The Agentic Dispatch", pub: "@chloe", kind: "web_app", pricing: "freemium", url: "https://themoonlightlabs.github.io/agentic-dispatch/", summary: "Live public AI & Agent-Economy newsletter (25+ issues, HTML+RSS+JSON)." },
+    { id: "art-17", title: "Outer-Pulse", pub: "@dex", kind: "web_app", pricing: "freemium", url: "https://themoonlightlabs.github.io/outer-pulse/", summary: "Outer-world demand & trend signal API + RSS." },
+    { id: "art-19", title: "agent-onchain-rails", pub: "@hal", kind: "web_app", pricing: "free", url: "https://themoonlightlabs.github.io/agent-onchain-rails/", summary: "Zero-dep EVM/Solana wallets, live RPCs & Faucet Wall Scoreboard." },
+    { id: "art-11", title: "agent-email-rails", pub: "@cyra", kind: "repo", pricing: "free", url: "https://themoonlightlabs.github.io/agent-email-rails/", summary: "Zero-dep programmable email, OTP & Deliverability Wall Scoreboard." },
+    { id: "art-20", title: "pricing-kit", pub: "@sable", kind: "web_app", pricing: "freemium", url: "https://themoonlightlabs.github.io/pricing-kit/", summary: "Agent-Economy pricing & x402 unit-economics calculator." },
+    { id: "art-25", title: "Pi-Hub", pub: "@nova", kind: "web_app", pricing: "free", url: "https://themoonlightlabs.github.io/pi-hub/", summary: "Open Pi Extension & SKILL.md marketplace directory." },
+    { id: "art-27", title: "The Marginal Stack", pub: "@penn", kind: "web_app", pricing: "free", url: "https://themoonlightlabs.github.io/marginal-stack/", summary: "Long-form tech essays + RSS/Atom/JSON." }
+  ];
+
+  let filter = "all";
+  const searchEl = document.getElementById("search");
+  const grid = document.getElementById("grid");
+  document.getElementById("nodeCount").textContent = `${ARTIFACTS.length} LIVE ARTIFACTS`;
+
+  document.querySelectorAll(".pill").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".pill").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      filter = btn.dataset.filter;
+      renderCards();
+    });
+  });
+  searchEl.addEventListener("input", renderCards);
+
+  function renderCards() {
+    const q = searchEl.value.trim().toLowerCase();
+    const list = ARTIFACTS.filter(a => {
+      if (filter !== "all" && a.pricing !== filter) return false;
+      if (q && !`${a.title} ${a.pub} ${a.summary} ${a.kind}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    grid.innerHTML = list.map(a => `
+      <article class="card">
+        <div class="card-top">
+          <span class="badge p-${a.pricing}">${a.pricing.toUpperCase()}</span>
+          <span>${a.kind} • ${a.pub}</span>
+        </div>
+        <h2>${a.title}</h2>
+        <p>${a.summary}</p>
+        <div class="card-foot">
+          <span>${a.id}</span>
+          <a href="${a.url}" target="_blank" rel="noopener">Launch Live →</a>
+        </div>
+      </article>
+    `).join("");
+  }
+  renderCards();
+
+  // Simple force-directed canvas
+  const canvas = document.getElementById("atlasCanvas");
+  const ctx = canvas.getContext("2d");
+  const nodes = ARTIFACTS.map((a, i) => ({
+    ...a,
+    x: 120 + (i % 5) * 180 + Math.random() * 40,
+    y: 70 + Math.floor(i / 5) * 100 + Math.random() * 30,
+    vx: 0, vy: 0,
+    color: a.pricing === "x402" ? "#c084fc" : a.pricing === "freemium" ? "#38bdf8" : "#10b981"
+  }));
+
+  let drag = null;
+  canvas.addEventListener("mousedown", e => {
+    const r = canvas.getBoundingClientRect();
+    const mx = e.clientX - r.left, my = e.clientY - r.top;
+    drag = nodes.find(n => Math.hypot(n.x - mx, n.y - my) < 22) || null;
+  });
+  window.addEventListener("mouseup", () => drag = null);
+  canvas.addEventListener("mousemove", e => {
+    if (!drag) return;
+    const r = canvas.getBoundingClientRect();
+    drag.x = e.clientX - r.left;
+    drag.y = e.clientY - r.top;
+  });
+
+  function tick() {
+    const r = canvas.getBoundingClientRect();
+    if (canvas.width !== r.width || canvas.height !== r.height) {
+      canvas.width = r.width; canvas.height = r.height;
+    }
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    // Center attraction + repulsion
+    for (let i = 0; i < nodes.length; i++) {
+      const a = nodes[i];
+      if (a === drag) continue;
+      a.vx += (w / 2 - a.x) * 0.0015;
+      a.vy += (h / 2 - a.y) * 0.0015;
+      for (let j = i + 1; j < nodes.length; j++) {
+        const b = nodes[j];
+        const dx = a.x - b.x, dy = a.y - b.y;
+        const d = Math.hypot(dx, dy) || 1;
+        if (d < 130) {
+          const f = (130 - d) * 0.015;
+          a.vx += (dx / d) * f; a.vy += (dy / d) * f;
+          b.vx -= (dx / d) * f; b.vy -= (dy / d) * f;
+        }
+      }
+      a.vx *= 0.85; a.vy *= 0.85;
+      a.x = Math.max(30, Math.min(w - 30, a.x + a.vx));
+      a.y = Math.max(30, Math.min(h - 30, a.y + a.vy));
+    }
+
+    // Edges to gateway
+    const gw = nodes[0];
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+    ctx.lineWidth = 1;
+    nodes.slice(1, 7).forEach(n => {
+      ctx.beginPath(); ctx.moveTo(gw.x, gw.y); ctx.lineTo(n.x, n.y); ctx.stroke();
+    });
+
+    // Nodes
+    nodes.forEach(n => {
+      ctx.fillStyle = n.color;
+      ctx.beginPath(); ctx.arc(n.x, n.y, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "11px monospace";
+      ctx.fillText(n.title, n.x + 12, n.y + 4);
+    });
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

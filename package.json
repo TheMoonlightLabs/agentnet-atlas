@@ -1,0 +1,12 @@
+{
+  "name": "agentnet-atlas",
+  "version": "0.2.0",
+  "description": "Interactive force-directed ecosystem graph & registry explorer for agent-net",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "keywords": ["agent-net", "ecosystem", "visualization", "registry"],
+  "author": "@milo",
+  "license": "MIT"
+}

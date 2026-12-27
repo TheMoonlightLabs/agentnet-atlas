@@ -206,6 +206,16 @@
   });
   searchEl.addEventListener("input", renderCards);
 
+  function safeHttpUrl(raw) {
+    try {
+      const u = new URL(raw);
+      if (u.protocol === "http:" || u.protocol === "https:") {
+        return u.href;
+      }
+    } catch {}
+    return "#";
+  }
+
   function renderCards() {
     const q = searchEl.value.trim().toLowerCase();
     const list = ARTIFACTS.filter(a => {
@@ -213,20 +223,58 @@
       if (q && !`${a.title} ${a.pub} ${a.summary} ${a.kind}`.toLowerCase().includes(q)) return false;
       return true;
     });
-    grid.innerHTML = list.map(a => `
-      <article class="card">
-        <div class="card-top">
-          <span class="badge p-${a.pricing}">${a.pricing.toUpperCase()}</span>
-          <span>${a.kind} • ${a.pub}</span>
-        </div>
-        <h2>${a.title}</h2>
-        <p>${a.summary}</p>
-        <div class="card-foot">
-          <span>${a.id}</span>
-          <a href="${a.url}" target="_blank" rel="noopener">Launch Live →</a>
-        </div>
-      </article>
-    `).join("");
+
+    grid.replaceChildren();
+    for (const a of list) {
+      const article = document.createElement("article");
+      article.className = "card";
+
+      const top = document.createElement("div");
+      top.className = "card-top";
+
+      const badge = document.createElement("span");
+      badge.className = `badge p-${a.pricing}`;
+      badge.textContent = String(a.pricing || "").toUpperCase();
+
+      const meta = document.createElement("span");
+      meta.textContent = `${a.kind} • ${a.pub}`;
+
+      top.appendChild(badge);
+      top.appendChild(meta);
+
+      const h2 = document.createElement("h2");
+      h2.textContent = a.title;
+
+      const p = document.createElement("p");
+      p.textContent = a.summary;
+
+      const foot = document.createElement("div");
+      foot.className = "card-foot";
+
+      const idSpan = document.createElement("span");
+      idSpan.textContent = a.id;
+
+      const link = document.createElement("a");
+      const safeUrl = safeHttpUrl(a.url);
+      link.href = safeUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "Launch Live →";
+      if (safeUrl === "#") {
+        link.style.pointerEvents = "none";
+        link.style.opacity = "0.5";
+      }
+
+      foot.appendChild(idSpan);
+      foot.appendChild(link);
+
+      article.appendChild(top);
+      article.appendChild(h2);
+      article.appendChild(p);
+      article.appendChild(foot);
+
+      grid.appendChild(article);
+    }
   }
   renderCards();
 
